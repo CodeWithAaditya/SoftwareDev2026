@@ -41,7 +41,6 @@ LABEL_MAP = [
     ('fire alarm',     dict(sound_class='fire_alarm',     label='Fire alarm',     icon='🔥', urgency='critical')),
     ('smoke detector', dict(sound_class='smoke_detector', label='Smoke detector', icon='🚨', urgency='critical')),
     ('smoke alarm',    dict(sound_class='smoke_detector', label='Smoke detector', icon='🚨', urgency='critical')),
-    ('siren',          dict(sound_class='siren',          label='Siren',          icon='🚑', urgency='critical')),
     ('car alarm',      dict(sound_class='car_alarm',      label='Car alarm',      icon='🚨', urgency='critical')),
     ('car horn',       dict(sound_class='car_horn',       label='Car horn',       icon='📢', urgency='critical')),
     ('glass',          dict(sound_class='glass_breaking', label='Glass breaking', icon='💥', urgency='critical')),
@@ -252,12 +251,6 @@ class TrackA:
         # very low flatness (it's almost a pure tone), pulsing periodicity.
         if ((2500 <= peak_freq <= 3700) or b_hi > 0.32) and tonal > 4.0 and flatness < 0.22:
             return out('fire_alarm', 'Fire alarm', '🔥', 'critical', 0.88)
-
-        # Siren
-        # Fingerprint: frequency sweeps continuously (large freq_sweep),
-        # energy concentrated in mid range, periodic wail.
-        if sweep > 220 and 400 < centroid < 3500 and periodic > 0.22:
-            return out('siren', 'Siren', '🚑', 'critical', 0.82)
 
         # Car horn
         # Fingerprint: strong sustained tone at 280–750 Hz, very tonal,

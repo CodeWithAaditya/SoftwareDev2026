@@ -9,7 +9,7 @@ import {
 import { File } from 'expo-file-system';
 import { EmotionKey, UrgencyLevel } from '../constants/emotions';
 
-const BACKEND_URL = 'ws://192.168.240.180:8000/ws';
+const BACKEND_URL = 'ws://172.20.8.99:8000/ws';
 const CHUNK_INTERVAL_MS = 1500;
 
 // How long an alert stays visible after the last detection (ms per urgency level)

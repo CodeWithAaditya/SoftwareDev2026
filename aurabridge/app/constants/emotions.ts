@@ -42,7 +42,6 @@ export const SOUND_ICONS: Record<string, string> = {
   fire_alarm:    '🔥',
   smoke_detector:'🚨',
   co_detector:   '⚠️',
-  siren:         '🚑',
   glass_breaking:'💥',
   gunshot:       '⚡',
   car_horn:      '📢',

@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import { File, Paths } from 'expo-file-system/next';
 import { SessionData } from '../hooks/useAuraBridge';
 import { EmotionKey } from '../constants/emotions';
 
@@ -7,13 +7,13 @@ export interface SavedSession extends SessionData {
   savedAt: number; // unix ms
 }
 
-const PATH = FileSystem.documentDirectory + 'aurabridge_sessions.json';
+const getFile = () => new File(Paths.document, 'aurabridge_sessions.json');
 
 async function readAll(): Promise<SavedSession[]> {
   try {
-    const info = await FileSystem.getInfoAsync(PATH);
-    if (!info.exists) return [];
-    const raw = await FileSystem.readAsStringAsync(PATH);
+    const file = getFile();
+    if (!file.exists) return [];
+    const raw = file.text();
     return JSON.parse(raw) as SavedSession[];
   } catch {
     return [];
@@ -21,7 +21,8 @@ async function readAll(): Promise<SavedSession[]> {
 }
 
 async function writeAll(sessions: SavedSession[]): Promise<void> {
-  await FileSystem.writeAsStringAsync(PATH, JSON.stringify(sessions));
+  const file = getFile();
+  file.write(JSON.stringify(sessions));
 }
 
 export async function saveSession(session: SessionData): Promise<SavedSession> {
