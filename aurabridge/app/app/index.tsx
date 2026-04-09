@@ -53,13 +53,22 @@ export default function MainScreen() {
 
       {/* Header row */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => setInfoVisible(true)} style={styles.infoBtn}>
-          <Text style={styles.infoBtnText}>ⓘ</Text>
+        <TouchableOpacity onPress={() => setInfoVisible(true)} style={styles.headerBtn}>
+          <Text style={styles.headerBtnText}>ⓘ</Text>
         </TouchableOpacity>
-        <Text style={styles.appName}>AURABRIDGE</Text>
-        <View style={styles.connDot}>
-          <View style={[styles.dot, { backgroundColor: isConnected ? '#4CAF50' : '#555' }]} />
+        <View style={styles.headerCenter}>
+          <Text style={styles.appName}>AURABRIDGE</Text>
+          <View style={[styles.dot, { backgroundColor: isConnected ? '#4CAF50' : '#333' }]} />
         </View>
+        <TouchableOpacity
+          onPress={() => router.push('/logs')}
+          style={styles.headerBtn}
+          disabled={isConversationActive}
+        >
+          <Text style={[styles.headerBtnText, isConversationActive && styles.headerBtnDisabled]}>
+            ☰
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Ambient alert strip */}
@@ -111,17 +120,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: Platform.OS === 'android' ? 12 : 4,
     paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.05)',
   },
-  infoBtn: {
-    padding: 8,
-    width: 40,
+  headerBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  infoBtnText: {
+  headerBtnText: {
     color: '#555',
     fontSize: 20,
+  },
+  headerBtnDisabled: {
+    opacity: 0.3,
+  },
+  headerCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   appName: {
     color: '#333',
@@ -129,15 +150,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 3,
   },
-  connDot: {
-    width: 40,
-    alignItems: 'flex-end',
-    padding: 8,
-  },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   center: {
     flex: 1,

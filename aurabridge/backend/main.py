@@ -51,6 +51,9 @@ TRACK_A_INTERVAL = 0.75  # seconds between Track A inference runs
 TRACK_B_INTERVAL = 1.0   # seconds between Track B inference runs (1s = enough audio for whisper)
 TRACK_B_WORD_MEMORY = 32
 
+SENTENCE_END_CHARS = frozenset('.?!…')
+MAX_SENTENCE_WORDS = 20  # hard cap — flush even without a detected boundary
+
 # Lazy load models once at startup
 _track_a: TrackA | None = None
 _track_b: TrackB | None = None
@@ -88,6 +91,11 @@ async def websocket_endpoint(ws: WebSocket):
     total_samples_received = 0
     last_track_b_word_end = 0.0
     track_b_word_history: deque[str] = deque(maxlen=TRACK_B_WORD_MEMORY)
+
+    # Sentence-level accumulator: words are held until a sentence boundary is
+    # detected so the whole sentence can be emitted with one consistent emotion.
+    sentence_buffer: list[dict] = []
+    sentence_emotions: list[tuple[str, float]] = []  # (emotion, confidence) per run
 
     def normalise_word(word: str) -> str:
         return re.sub(r"[^a-z0-9']+", "", (word or "").strip().lower())
@@ -127,6 +135,28 @@ async def websocket_endpoint(ws: WebSocket):
         except Exception:
             pass
 
+    async def flush_sentence():
+        """Emit all buffered words with a single dominant emotion, then clear."""
+        if not sentence_buffer:
+            return
+        emotion_scores: dict[str, float] = {}
+        for emotion, conf in sentence_emotions:
+            emotion_scores[emotion] = emotion_scores.get(emotion, 0.0) + conf
+        dominant = max(emotion_scores, key=emotion_scores.get) if emotion_scores else 'neutral'
+        total = sum(emotion_scores.values()) or 1.0
+        dominant_conf = float(np.clip(emotion_scores[dominant] / total, 0.3, 0.98))
+        for w in sentence_buffer:
+            await send({
+                'type': 'track_b_word',
+                'word': w['word'],
+                'start': float(w['start']),
+                'end': float(w['end']),
+                'emotion': dominant,
+                'confidence': dominant_conf,
+            })
+        sentence_buffer.clear()
+        sentence_emotions.clear()
+
     async def run_track_a():
         if not audio_buffer or _track_a is None:
             return
@@ -158,7 +188,7 @@ async def websocket_endpoint(ws: WebSocket):
                 None, _track_b.process, audio, SR_CAPTURE
             )
 
-            # Emotion should continue updating even when the latest ASR pass yields no new words.
+            # Emotion meters / button glow update independently of sentence flush
             await send({
                 'type': 'track_b_emotion',
                 'emotion': result.get('dominant_emotion', 'neutral'),
@@ -181,15 +211,25 @@ async def websocket_endpoint(ws: WebSocket):
                 new_words.append(w)
                 last_track_b_word_end = absolute_end
 
-            for w in new_words:
-                await send({
-                    'type': 'track_b_word',
-                    'word': w['word'],
-                    'start': float(w['start']),
-                    'end': float(w['end']),
-                    'emotion': w['emotion'],
-                    'confidence': float(w['confidence']),
-                })
+            if new_words:
+                # Accumulate words and record this run's emotion vote
+                sentence_buffer.extend(new_words)
+                sentence_emotions.append((
+                    result.get('dominant_emotion', 'neutral'),
+                    float(result.get('confidence', 0.5)),
+                ))
+
+                # Flush when a sentence boundary is detected
+                last_word_text = new_words[-1].get('word', '').rstrip()
+                sentence_ended = (
+                    (last_word_text and last_word_text[-1] in SENTENCE_END_CHARS)
+                    or len(sentence_buffer) >= MAX_SENTENCE_WORDS
+                )
+                if sentence_ended:
+                    await flush_sentence()
+            else:
+                # No new words this run → speech pause → end of sentence
+                await flush_sentence()
         finally:
             track_b_running = False
 
@@ -207,6 +247,8 @@ async def websocket_endpoint(ws: WebSocket):
                 track_b_active = True
                 last_track_b_word_end = 0.0
                 track_b_word_history.clear()
+                sentence_buffer.clear()
+                sentence_emotions.clear()
                 logger.info("Track B activated")
                 continue
 
@@ -214,6 +256,7 @@ async def websocket_endpoint(ws: WebSocket):
                 track_b_active = False
                 last_track_b_word_end = 0.0
                 track_b_word_history.clear()
+                await flush_sentence()  # emit any words still buffered
                 logger.info("Track B deactivated")
                 continue
 

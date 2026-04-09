@@ -12,6 +12,20 @@ import { EmotionKey, UrgencyLevel } from '../constants/emotions';
 const BACKEND_URL = 'ws://192.168.240.180:8000/ws';
 const CHUNK_INTERVAL_MS = 1500;
 
+// How long an alert stays visible after the last detection (ms per urgency level)
+const ALERT_TTL: Record<string, number> = {
+  critical:   8000,
+  social:     5000,
+  contextual: 3000,
+};
+
+// Minimum confidence required to show a badge per urgency level
+const ALERT_MIN_CONFIDENCE: Record<string, number> = {
+  critical:   0.05,  // show anything from critical (fire alarm etc.)
+  social:     0.10,  // filter weak social matches
+  contextual: 0.25,  // ambient (0.32) and music (0.52) both pass
+};
+
 export interface WordToken {
   word: string;
   emotion: EmotionKey;
@@ -101,29 +115,45 @@ export function useAuraBridge() {
 
     if (msg.type === 'track_a') {
       const soundClass: string = msg.sound_class || '';
-      const hasSound = !!msg.label && soundClass !== 'silence' && (msg.confidence ?? 0) > 0.05;
+      const urgency: UrgencyLevel = msg.urgency as UrgencyLevel;
+      const minConf = ALERT_MIN_CONFIDENCE[urgency] ?? ALERT_MIN_CONFIDENCE.contextual;
+      const hasSound = !!msg.label && soundClass !== 'silence' && (msg.confidence ?? 0) >= minConf;
+      const now = Date.now();
 
       if (hasSound) {
         const existing = activeSounds.current.get(soundClass);
         const alert: AmbientAlert = {
-          id: existing?.id ?? `${soundClass}-${Date.now()}`,
+          id: existing?.id ?? `${soundClass}-${now}`,
           label: msg.label,
           icon: msg.icon,
           urgency: msg.urgency as UrgencyLevel,
-          timestamp: Date.now(),
+          timestamp: now,
         };
         activeSounds.current.set(soundClass, alert);
-      } else {
-        activeSounds.current.clear();
       }
+
+      // Prune alerts whose TTL has expired (don't clear everything at once)
+      for (const [key, alert] of activeSounds.current.entries()) {
+        const ttl = ALERT_TTL[alert.urgency] ?? ALERT_TTL.contextual;
+        if (now - alert.timestamp > ttl) {
+          activeSounds.current.delete(key);
+        }
+      }
+
+      const remaining = Array.from(activeSounds.current.values());
+      const topUrgency: UrgencyLevel = remaining.some(a => a.urgency === 'critical')
+        ? 'critical'
+        : remaining.some(a => a.urgency === 'social')
+          ? 'social'
+          : 'contextual';
 
       setState(prev => ({
         ...prev,
-        ambientAlerts: Array.from(activeSounds.current.values()),
+        ambientAlerts: remaining,
         ringData: {
           directionDeg: msg.direction_deg ?? -1,
           energy: msg.energy ?? 0,
-          urgency: hasSound ? (msg.urgency as UrgencyLevel) : 'contextual',
+          urgency: remaining.length > 0 ? topUrgency : 'contextual',
         },
       }));
     }
