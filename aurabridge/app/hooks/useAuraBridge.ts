@@ -67,7 +67,7 @@ interface AuraBridgeState {
 const WAV_OPTIONS = {
   extension: '.wav',
   sampleRate: 16000,
-  numberOfChannels: 1,
+  numberOfChannels: 2,
   bitRate: 256000,
   android: {
     extension: '.wav',

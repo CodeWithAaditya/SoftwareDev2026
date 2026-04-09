@@ -90,6 +90,7 @@ async def websocket_endpoint(ws: WebSocket):
     last_track_b = 0.0
     total_samples_received = 0
     last_track_b_word_end = 0.0
+    last_direction_deg = -1.0
     track_b_word_history: deque[str] = deque(maxlen=TRACK_B_WORD_MEMORY)
 
     # Sentence-level accumulator: words are held until a sentence boundary is
@@ -164,14 +165,16 @@ async def websocket_endpoint(ws: WebSocket):
         result = await asyncio.get_event_loop().run_in_executor(
             None, _track_a.classify, audio, SR_CAPTURE
         )
-        # Always send — frontend needs silence messages to clear badges
+        # Always send — frontend needs silence messages to clear badges.
+        # direction_deg comes from the stereo decode (last_direction_deg), not
+        # from Track A's mono-only estimate which always returns -1.
         await send({
             'type': 'track_a',
             'sound_class': result.get('sound_class', 'silence'),
             'label': result.get('label', ''),
             'icon': result.get('icon', ''),
             'urgency': result.get('urgency', 'contextual'),
-            'direction_deg': result.get('direction_deg', -1),
+            'direction_deg': last_direction_deg,
             'energy': float(result.get('energy', 0)),
             'confidence': float(result.get('confidence', 0)),
         })
@@ -264,7 +267,8 @@ async def websocket_endpoint(ws: WebSocket):
             if msg.get('type') == 'audio' and msg.get('data'):
                 try:
                     raw_bytes = base64.b64decode(msg['data'])
-                    chunk = decode_audio_bytes(raw_bytes, sr_out=SR_CAPTURE)
+                    chunk, direction_deg = decode_audio_bytes(raw_bytes, sr_out=SR_CAPTURE)
+                    last_direction_deg = direction_deg
                     if len(chunk) > 0:
                         audio_buffer.extend(chunk.tolist())
                         total_samples_received += len(chunk)

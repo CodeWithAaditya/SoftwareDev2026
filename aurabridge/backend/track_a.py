@@ -16,7 +16,7 @@ Why FFT / STFT?
 
 import numpy as np
 import logging
-from audio_utils import estimate_direction, resample
+from audio_utils import resample
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +89,6 @@ class TrackA:
             return self._empty_result()
 
         audio_16k = resample(audio, sr, 16000)
-        direction = estimate_direction(audio, sr)
         rms = float(np.sqrt(np.mean(audio_16k ** 2)))
 
         if rms < SILENCE_RMS:
@@ -109,9 +108,6 @@ class TrackA:
                 # suppressed when the user is speaking.
                 result = self._fft_classify(audio_16k, 16000, rms, speech_active)
 
-        # Only take direction_deg — do NOT use .update() because direction also
-        # carries a 'confidence' key that would overwrite the sound confidence.
-        result['direction_deg'] = direction.get('direction_deg', -1)
         result['energy'] = rms
 
         sc = result.get('sound_class', 'silence')

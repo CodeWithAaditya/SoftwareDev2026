@@ -277,35 +277,37 @@ def estimate_direction(audio: np.ndarray, sr: int) -> dict:
 # Utility
 # ---------------------------------------------------------------------------
 
-def decode_audio_bytes(raw: bytes, sr_out: int = 22050) -> np.ndarray:
+def decode_audio_bytes(raw: bytes, sr_out: int = 22050) -> tuple[np.ndarray, float]:
     """
-    Decode audio bytes to float32 numpy array at sr_out sample rate.
+    Decode audio bytes to (mono_float32_array, direction_deg).
     Handles WAV, FLAC, and other soundfile-supported formats.
-    Falls back to raw int16 PCM if soundfile fails.
+    For stereo input, direction is estimated from the two channels before mixing.
+    Falls back to raw int16 PCM if soundfile fails. direction_deg is -1 for mono.
     """
     import io
     try:
         import soundfile as sf
         buf = io.BytesIO(raw)
         audio, sr_in = sf.read(buf, dtype='float32', always_2d=False)
-        if audio.ndim > 1:
+        direction_deg = -1.0
+        if audio.ndim > 1 and audio.shape[1] >= 2:
+            # Compute direction from stereo channels before mixing to mono.
+            # estimate_direction expects shape (2, N).
+            stereo = audio[:, :2].T
+            dir_result = estimate_direction(stereo, sr_in)
+            direction_deg = float(dir_result.get('direction_deg', -1))
             audio = audio.mean(axis=1)
         if sr_in != sr_out:
             audio = resample(audio, sr_in, sr_out)
-        return audio.astype(np.float32)
+        return audio.astype(np.float32), direction_deg
     except Exception:
         pass
     # Last resort: raw int16 PCM at assumed sr_out
     try:
         audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-        return audio
+        return audio, -1.0
     except Exception:
-        return np.zeros(sr_out, dtype=np.float32)
-
-
-# Keep old name as alias for backwards compatibility
-def decode_pcm_bytes(raw: bytes, sr_out: int = 22050) -> np.ndarray:
-    return decode_audio_bytes(raw, sr_out)
+        return np.zeros(sr_out, dtype=np.float32), -1.0
 
 
 def resample(audio: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
