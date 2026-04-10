@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingHorizontal: 32,
     gap: 10,
+    marginBottom: 20,
   },
   meterBlock: {
     gap: 5,

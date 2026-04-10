@@ -90,7 +90,7 @@ export default function DebriefScreen() {
       .map(e => `${EMOTION_EMOJIS[e.emotion]} ${e.emotion} ${e.percent}%`)
       .join('\n');
     await Share.share({
-      message: `AuraBridge · ${formatDuration(session.duration)}\n\n${breakdown}\n\n${lines}`,
+      message: `Hearo · ${formatDuration(session.duration)}\n\n${breakdown}\n\n${lines}`,
     });
   };
 
@@ -255,14 +255,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'android' ? 12 : 4,
-    paddingBottom: 12,
+    paddingTop: Platform.OS === 'android' ? 16 : 10,
+    paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.07)',
+    borderBottomColor: 'rgba(255,255,255,0.10)',
   },
   backBtn: { padding: 8, width: 44 },
-  backIcon: { color: '#888', fontSize: 20 },
-  headerTitle: { color: '#444', fontSize: 11, fontWeight: '700', letterSpacing: 3 },
+  backIcon: { color: '#999', fontSize: 22 },
+  headerTitle: { color: '#E0E0E0', fontSize: 15, fontWeight: '700', letterSpacing: 5 },
   savedBadge: {
     width: 72,
     alignItems: 'flex-end',

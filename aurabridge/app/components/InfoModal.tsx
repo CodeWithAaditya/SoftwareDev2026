@@ -17,7 +17,7 @@ export default function InfoModal({ visible, onClose }: Props) {
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>AuraBridge</Text>
+            <Text style={styles.title}>Hearo</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>

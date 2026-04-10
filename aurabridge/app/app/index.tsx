@@ -57,7 +57,7 @@ export default function MainScreen() {
           <Text style={styles.headerBtnText}>ⓘ</Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.appName}>AURABRIDGE</Text>
+          <Text style={styles.appName}>HEARO</Text>
           <View style={[styles.dot, { backgroundColor: isConnected ? '#4CAF50' : '#333' }]} />
         </View>
         <TouchableOpacity
@@ -82,6 +82,7 @@ export default function MainScreen() {
             energy={ringData.energy}
             urgency={ringData.urgency}
             isActive={isConversationActive}
+            soundActive={ringData.soundActive}
           />
           <View style={styles.buttonOverlay}>
             <CenterButton
@@ -120,11 +121,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'android' ? 12 : 4,
-    paddingBottom: 8,
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? 16 : 10,
+    paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: 'rgba(255,255,255,0.10)',
   },
   headerBtn: {
     width: 44,
@@ -133,27 +134,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerBtnText: {
-    color: '#555',
-    fontSize: 20,
+    color: '#888',
+    fontSize: 22,
   },
   headerBtnDisabled: {
-    opacity: 0.3,
+    opacity: 0.25,
   },
   headerCenter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
   },
   appName: {
-    color: '#333',
-    fontSize: 11,
+    color: '#E0E0E0',
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 3,
+    letterSpacing: 5,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   center: {
     flex: 1,

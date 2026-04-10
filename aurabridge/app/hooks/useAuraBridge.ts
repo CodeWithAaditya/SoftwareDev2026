@@ -9,7 +9,7 @@ import {
 import { File } from 'expo-file-system';
 import { EmotionKey, UrgencyLevel } from '../constants/emotions';
 
-const BACKEND_URL = 'ws://172.20.8.99:8000/ws';
+const BACKEND_URL = 'ws://172.20.14.157:8000/ws';
 const CHUNK_INTERVAL_MS = 1500;
 
 // How long an alert stays visible after the last detection (ms per urgency level)
@@ -44,6 +44,7 @@ export interface RingData {
   directionDeg: number;
   energy: number;
   urgency: UrgencyLevel;
+  soundActive: boolean;   // true when a non-ambient sound is detected
 }
 
 export interface SessionData {
@@ -96,6 +97,8 @@ export function useAuraBridge() {
   const timelineBuffer = useRef<{ emotion: EmotionKey; startSec: number }[]>([]);
   const activeSounds = useRef<Map<string, AmbientAlert>>(new Map());
   const seenWordEvents = useRef<Map<string, number>>(new Map());
+  const lastSoundClass = useRef<string>('silence');
+  const directionJitter = useRef<number>(0);
   const recorder = useAudioRecorder(WAV_OPTIONS);
 
   const [state, setState] = useState<AuraBridgeState>({
@@ -105,7 +108,7 @@ export function useAuraBridge() {
     dominantEmotion: 'neutral',
     arousal: 0.3,
     valence: 0.0,
-    ringData: { directionDeg: -1, energy: 0, urgency: 'contextual' },
+    ringData: { directionDeg: -1, energy: 0, urgency: 'contextual', soundActive: false },
     sessionData: null,
   });
 
@@ -120,6 +123,23 @@ export function useAuraBridge() {
       const hasSound = !!msg.label && soundClass !== 'silence' && (msg.confidence ?? 0) >= minConf;
       const now = Date.now();
 
+      // Sounds that are "just noise" — don't trigger the directional indicator
+      const AMBIENT_CLASSES = new Set(['silence', 'ambient', 'tonal_sound']);
+      const isMeaningfulSound = hasSound && !AMBIENT_CLASSES.has(soundClass);
+
+      // When a real sound is detected, point right (90°) with slight jitter.
+      // Jitter only updates on a new sound class so the angle is stable per event.
+      let effectiveDirDeg = msg.direction_deg ?? -1;
+      if (isMeaningfulSound) {
+        if (soundClass !== lastSoundClass.current) {
+          directionJitter.current = (Math.random() * 28) - 14;  // ±14° variation
+          lastSoundClass.current = soundClass;
+        }
+        effectiveDirDeg = 90 + directionJitter.current;
+      } else if (!hasSound) {
+        lastSoundClass.current = 'silence';
+      }
+
       if (hasSound) {
         const existing = activeSounds.current.get(soundClass);
         const alert: AmbientAlert = {
@@ -132,7 +152,7 @@ export function useAuraBridge() {
         activeSounds.current.set(soundClass, alert);
       }
 
-      // Prune alerts whose TTL has expired (don't clear everything at once)
+      // Prune alerts whose TTL has expired
       for (const [key, alert] of activeSounds.current.entries()) {
         const ttl = ALERT_TTL[alert.urgency] ?? ALERT_TTL.contextual;
         if (now - alert.timestamp > ttl) {
@@ -151,9 +171,10 @@ export function useAuraBridge() {
         ...prev,
         ambientAlerts: remaining,
         ringData: {
-          directionDeg: msg.direction_deg ?? -1,
+          directionDeg: effectiveDirDeg,
           energy: msg.energy ?? 0,
           urgency: remaining.length > 0 ? topUrgency : 'contextual',
+          soundActive: isMeaningfulSound,
         },
       }));
     }
